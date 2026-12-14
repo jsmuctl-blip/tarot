@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>유니버셜 웨이트 78장 타로</title>
+<title>유니버셜 웨이트 78장 AI 타로</title>
 <style>
   :root {
     --bg: #0F1424;
@@ -22,7 +22,7 @@
     background: radial-gradient(circle at top, #18203B 0%, var(--bg) 65%);
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-    line-height: 1.55;
+    line-height: 1.6;
     min-height: 100vh;
     padding: 16px;
   }
@@ -227,22 +227,22 @@
   #dirPopover button:last-child { margin-bottom: 0; }
 
   /* Reading */
-  .reading-card {
+  .ai-reading-box {
     background: #0D1326;
-    border-left: 3px solid var(--gold);
-    border-radius: 8px;
-    padding: 12px 14px;
-    margin-bottom: 10px;
-  }
-  .reading-card h4 { color: var(--gold); font-size: 0.95rem; margin-bottom: 4px; }
-  .reading-card p { font-size: 0.9rem; color: var(--text); }
-  .summary-box {
-    background: rgba(212,175,55,0.08);
     border: 1px solid var(--gold-dim);
+    border-left: 4px solid var(--gold);
     border-radius: 10px;
-    padding: 14px;
-    margin-top: 12px;
-    font-size: 0.92rem;
+    padding: 18px;
+    font-size: 0.95rem;
+    color: var(--text);
+    line-height: 1.75;
+    white-space: pre-wrap;
+  }
+  .ai-loading {
+    text-align: center;
+    padding: 28px 14px;
+    color: var(--gold);
+    font-weight: 600;
   }
 
   /* History Board */
@@ -282,7 +282,7 @@
 <!-- 1. 진입 이름 게이트 -->
 <div id="entryGate">
   <div class="gate-box">
-    <h2>✦ 유니버셜 웨이트 타로 ✦</h2>
+    <h2>✦ 유니버셜 웨이트 AI 타로 ✦</h2>
     <p>타로 리딩을 시작하고 결과를 기록하기 위해<br>이름(또는 닉네임)을 입력해 주세요.</p>
     <input type="text" id="userNameInput" placeholder="예: 홍길동" maxlength="20" />
     <button class="btn btn-gold" id="startBtn" style="width:100%; margin-top:14px;">타로 시작하기</button>
@@ -291,8 +291,8 @@
 
 <div class="container">
   <header>
-    <h1>✦ UNIVERSAL WAITE TAROT ✦</h1>
-    <p><span id="welcomeName">방문자</span>님의 78장 풀 덱 인터랙티브 타로</p>
+    <h1>✦ UNIVERSAL WAITE AI TAROT ✦</h1>
+    <p><span id="welcomeName">방문자</span>님의 78장 풀 덱 Gemini AI 맞춤 타로</p>
   </header>
 
   <!-- 2. 카테고리 & 상황 입력 -->
@@ -331,7 +331,7 @@
     </div>
 
     <div style="margin-top:12px;">
-      <label for="questionInput">구체적인 고민 / 질문 (1~2줄)</label>
+      <label for="questionInput">구체적인 고민 / 질문 (자세히 쓸수록 AI 해석이 정교해집니다)</label>
       <textarea id="questionInput" placeholder="예: 요즘 연락이 줄어든 상대방의 속마음과 앞으로의 관계 흐름이 궁금합니다."></textarea>
     </div>
   </section>
@@ -359,11 +359,10 @@
       <button class="chip" data-preset="2">A선택 / B선택 / 결과</button>
     </div>
 
-    <!-- 선택된 카드 슬롯 -->
     <div class="slots-grid" id="slotsContainer"></div>
 
     <div class="row" style="justify-content:center; margin-top:16px;">
-      <button class="btn btn-gold hidden" id="openAllBtn">✦ 선택한 카드 모두 오픈하기 ✦</button>
+      <button class="btn btn-gold hidden" id="openAllBtn">✦ 선택한 카드 오픈 & AI 해석 보기 ✦</button>
     </div>
   </section>
 
@@ -383,14 +382,13 @@
   <!-- 5. 결과 해석 & 복사 -->
   <section class="panel hidden" id="resultSection">
     <div class="panel-title">
-      <span>4. 카드별 상세 해석 & 종합 리딩</span>
+      <span>4. Gemini AI 맞춤 타로 리딩</span>
       <div class="row">
-        <button class="btn btn-gold" id="copyReadingBtn">📋 리딩 요청 복사하기</button>
+        <button class="btn btn-gold" id="copyReadingBtn">📋 리딩 결과 복사</button>
         <button class="btn" id="resetBtn">🔄 새로 뽑기</button>
       </div>
     </div>
-    <div id="readingList"></div>
-    <div class="summary-box" id="readingSummary"></div>
+    <div id="aiReadingContainer"></div>
   </section>
 
   <!-- 6. 공용 타로 이력 게시판 -->
@@ -432,6 +430,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+const WORKER_URL = "https://tarot-ai.js-muctl.workers.dev";
+
 const firebaseConfig = {
   apiKey: "AIzaSyCJPZd05omi5qrJbDXaguwtyLwzoYkY_d4",
   authDomain: "tarot-da2c9.firebaseapp.com",
@@ -451,80 +451,70 @@ try {
 }
 
 /* =========================================================
-   78장 유니버셜 웨이트 풀 덱 데이터 (메이저 22 + 마이너 56)
+   78장 유니버셜 웨이트 풀 덱 데이터
    ========================================================= */
 const MAJOR = [
-  ["바보","The Fool",["새로운 시작","자유","순수한 모험"],["무모함","준비 부족","현실 도피"],"계산보다 직관을 믿고 첫발을 내딛을 때 열린 가능성이 커집니다.","충동적인 결정이나 준비 부족으로 예상치 못한 변수가 생길 수 있습니다."],
-  ["마법사","The Magician",["실행력","창조","자신감"],["속임수","역량 분산","우유부단"],"이미 필요한 도구와 능력을 갖추고 있어 주도적으로 판을 열 수 있습니다.","재능은 있으나 집중력이 흩어지거나 말만 앞설 위험을 경계해야 합니다."],
-  ["여사제","The High Priestess",["직관","내면의 지혜","신중함"],["비밀 폭로","혼란","감정 억압"],"겉으로 드러난 말보다 이면의 흐름과 직관을 살필 때 답이 보입니다.","속마음을 지나치게 숨기거나 불확실한 추측에 휘둘릴 수 있습니다."],
-  ["여황제","The Empress",["풍요","매력","안정적 성장"],["과잉보호","정체","낭비"],"여유와 따뜻한 에너지가 자연스럽게 결실과 호감을 끌어당깁니다.","지나친 기대나 감정적 과몰입으로 균형이 흐트러질 수 있습니다."],
-  ["황제","The Emperor",["질서","책임감","주도권"],["완고함","통제욕","융통성 부족"],"명확한 기준과 현실적인 계획으로 상황을 안정적으로 장악할 시기입니다.","고집이 세지거나 지나친 통제로 주변과 마찰이 생길 수 있습니다."],
-  ["교황","The Hierophant",["전통","신뢰","조언"],["관습 탈피","고정관념","형식주의"],"검증된 방식과 신뢰할 만한 조언을 따를수록 안전한 결과를 얻습니다.","낡은 기준에 얽매여 새로운 돌파구를 놓치고 있을 수 있습니다."],
-  ["연인","The Lovers",["조화","진심","중요한 선택"],["불균형","갈등","유혹"],"서로의 가치가 맞닿으며 진정성 있는 선택이 관계를 깊게 만듭니다.","마음이 양쪽으로 갈리거나 가치관 차이로 결정이 지연될 수 있습니다."],
-  ["전차","The Chariot",["돌파력","승리","추진력"],["방향 상실","조급함","제동"],"목표를 분명히 잡고 밀어붙이면 장애물을 뚫고 성과를 낼 수 있습니다.","속도만 앞세우다 방향을 잃거나 감정 조절에 어려움을 겪을 수 있습니다."],
-  ["힘","The Strength",["내면의 힘","인내","부드러운 통제"],["자신감 저하","감정 폭발","지침"],"강압이 아닌 차분한 인내와 배려가 상황을 내 편으로 만듭니다.","스스로를 의심하거나 참아온 감정이 한꺼번에 터질 수 있습니다."],
-  ["은둔자","The Hermit",["성찰","독립","진실 탐구"],["고립","회피","외로움"],"잠시 속도를 늦추고 혼자 정리하는 시간이 가장 정확한 해답을 줍니다.","지나치게 닫힌 태도로 주변의 도움이나 소통을 차단할 수 있습니다."],
-  ["운명의 수레바퀴","Wheel of Fortune",["전환점","행운","흐름 변화"],["지연","예상 밖 변수","저항"],"흐름이 새롭게 바뀌는 전환점에 서 있어 기회를 유연하게 잡아야 합니다.","타이밍이 어긋나거나 변화를 거부해 답답함이 길어질 수 있습니다."],
-  ["정의","Justice",["공정함","객관성","책임"],["편향","불균형","회피"],"감정을 배제하고 사실과 균형에 따라 판단할 때 정당한 결과가 따릅니다.","한쪽으로 치우친 판단이나 책임을 미루는 태도가 문제를 키울 수 있습니다."],
-  ["매달린 사람","The Hanged Man",["관점 전환","인내","잠시 멈춤"],["헛된 희생","정체","미련"],"지금은 밀어붙이기보다 시선을 바꾸어 기다리는 편이 훨씬 유리합니다.","끝난 일에 미련을 두거나 보답 없는 희생을 이어갈 위험이 있습니다."],
-  ["죽음","Death",["종결","재탄생","근본 변화"],["변화 거부","집착","지연"],"낡은 국면이 깔끔하게 정리되어야 새로운 시작이 들어올 자리가 생깁니다.","이미 끝난 흐름을 붙잡고 있어 다음 단계로 넘어가지 못하고 있습니다."],
-  ["절제","Temperance",["균형","조율","회복"],["극단","조급함","부조화"],"서로 다른 요소를 차분히 조율하면 무리 없이 안정적인 해답에 도달합니다.","조급함이나 극단적인 선택으로 모처럼의 균형이 깨질 수 있습니다."],
-  ["악마","The Devil",["강한 이끌림","욕망","집착"],["해방","각성","유혹 탈출"],"강렬한 매력이나 이익이 보이지만 의존과 집착에 묶이지 않도록 주의해야 합니다.","불건강한 패턴이나 집착에서 벗어나 주도권을 되찾을 시점입니다."],
-  ["탑","The Tower",["급변","충격적 깨달음","붕괴 후 재건"],["변화 지연","내면 동요","피해 최소화"],"불안정한 기반이 무너지며 진실이 드러나지만, 덕분에 새로 세울 수 있습니다.","피할 수 없는 변화를 미루다 긴장감이 커지거나 작은 충격으로 지나갈 수 있습니다."],
-  ["별","The Star",["희망","치유","영감"],["실망","자신감 상실","현실 괴리"],"어두운 구간을 지나 맑은 희망과 회복의 흐름이 서서히 열리고 있습니다.","기대가 커서 쉽게 지치거나 스스로의 가능성을 과소평가할 수 있습니다."],
-  ["달","The Moon",["무의식","불안","모호함"],["오해 해소","진실 드러남","혼란 진정"],"아직 모든 정보가 드러나지 않아 불안할 수 있으니 성급한 단정은 피하세요.","안개 같던 오해나 불안의 원인이 서서히 수면 위로 드러나기 시작합니다."],
-  ["태양","The Sun",["성공","명확함","기쁨"],["과신","지연된 성과","일시적 피로"],"숨김없이 밝고 긍정적인 흐름이 펼쳐지며 노력한 만큼 기쁜 결실을 얻습니다.","결과는 긍정적이지만 약간의 지연이나 과한 낙관을 점검할 필요가 있습니다."],
-  ["심판","Judgement",["각성","결단","부활"],["후회","자기비판","결정 회피"],"지난 경험을 정리하고 한 단계 올라설 중요한 부름과 결단의 시기입니다.","과거의 실수에 머물거나 결정을 미루며 기회를 놓칠 수 있습니다."],
-  ["세계","The World",["완성","성취","통합"],["미완성","마무리 부족","지연"],"하나의 큰 주기가 성공적으로 마무리되며 안정적인 성취를 누리게 됩니다.","거의 다 왔지만 마지막 디테일이나 마무리가 남아 있어 보완이 필요합니다."]
+  ["바보","The Fool",["새로운 시작","자유","순수한 모험"],["무모함","준비 부족","현실 도피"]],
+  ["마법사","The Magician",["실행력","창조","자신감"],["속임수","역량 분산","우유부단"]],
+  ["여사제","The High Priestess",["직관","내면의 지혜","신중함"],["비밀 폭로","혼란","감정 억압"]],
+  ["여황제","The Empress",["풍요","매력","안정적 성장"],["과잉보호","정체","낭비"]],
+  ["황제","The Emperor",["질서","책임감","주도권"],["완고함","통제욕","융통성 부족"]],
+  ["교황","The Hierophant",["전통","신뢰","조언"],["관습 탈피","고정관념","형식주의"]],
+  ["연인","The Lovers",["조화","진심","중요한 선택"],["불균형","갈등","유혹"]],
+  ["전차","The Chariot",["돌파력","승리","추진력"],["방향 상실","조급함","제동"]],
+  ["힘","The Strength",["내면의 힘","인내","부드러운 통제"],["자신감 저하","감정 폭발","지침"]],
+  ["은둔자","The Hermit",["성찰","독립","진실 탐구"],["고립","회피","외로움"]],
+  ["운명의 수레바퀴","Wheel of Fortune",["전환점","행운","흐름 변화"],["지연","예상 밖 변수","저항"]],
+  ["정의","Justice",["공정함","객관성","책임"],["편향","불균형","회피"]],
+  ["매달린 사람","The Hanged Man",["관점 전환","인내","잠시 멈춤"],["헛된 희생","정체","미련"]],
+  ["죽음","Death",["종결","재탄생","근본 변화"],["변화 거부","집착","지연"]],
+  ["절제","Temperance",["균형","조율","회복"],["극단","조급함","부조화"]],
+  ["악마","The Devil",["강한 이끌림","욕망","집착"],["해방","각성","유혹 탈출"]],
+  ["탑","The Tower",["급변","충격적 깨달음","붕괴 후 재건"],["변화 지연","내면 동요","피해 최소화"]],
+  ["별","The Star",["희망","치유","영감"],["실망","자신감 상실","현실 괴리"]],
+  ["달","The Moon",["무의식","불안","모호함"],["오해 해소","진실 드러남","혼란 진정"]],
+  ["태양","The Sun",["성공","명확함","기쁨"],["과신","지연된 성과","일시적 피로"]],
+  ["심판","Judgement",["각성","결단","부활"],["후회","자기비판","결정 회피"]],
+  ["세계","The World",["완성","성취","통합"],["미완성","마무리 부족","지연"]]
 ];
 
 const SUITS = [
-  { key:"wands", ko:"완드", en:"Wands", theme:"열정과 실행력" },
-  { key:"cups", ko:"컵", en:"Cups", theme:"감정과 관계" },
-  { key:"swords", ko:"소드", en:"Swords", theme:"사고와 결단" },
-  { key:"pentacles", ko:"펜타클", en:"Pentacles", theme:"현실과 재물" }
+  { key:"wands", ko:"완드", en:"Wands" },
+  { key:"cups", ko:"컵", en:"Cups" },
+  { key:"swords", ko:"소드", en:"Swords" },
+  { key:"pentacles", ko:"펜타클", en:"Pentacles" }
 ];
 
 const RANKS = [
-  ["에이스","Ace",["새로운 씨앗","강한 계기","시작"],["지연된 출발","망설임","기회 놓침"],"강력한 새 흐름이 시작되는 지점입니다.","시작하려는 에너지는 있으나 타이밍이나 준비가 덜 맞물렸습니다."],
-  ["2","Two",["계획","선택","균형"],["우유부단","계획 차질","불안"],"두 방향을 저울질하며 현실적인 계획을 세우는 단계입니다.","결정을 내리지 못해 에너지가 소모되고 있습니다."],
-  ["3","Three",["확장","협력","전망"],["지연","기대 미달","혼선"],"초기 노력이 가시적인 확장과 진전으로 이어지기 시작합니다.","예상보다 속도가 더디거나 협업에서 어긋남이 생길 수 있습니다."],
-  ["4","Four",["안정","휴식","기반"],["정체","지루함","불안정"],"잠시 숨을 고르며 안정된 기반을 다질 수 있는 흐름입니다.","안정에 안주해 정체되거나 내부의 작은 흔들림이 느껴집니다."],
-  ["5","Five",["경쟁","갈등","시험"],["갈등 완화","타협","회피"],"의견 충돌이나 경쟁을 통해 실력과 본심이 시험받는 구간입니다.","불필요한 소모전을 멈추고 타협점을 찾을 수 있습니다."],
-  ["6","Six",["성취","인정","진전"],["자신감 부족","지연된 평가","과거 집착"],"노력이 인정받으며 한 단계 앞으로 나아가는 긍정적 흐름입니다.","성과가 기대보다 늦거나 주변 시선에 흔들릴 수 있습니다."],
-  ["7","Seven",["방어","신념","끈기"],["지침","포기 충동","혼란"],"흔들리는 상황 속에서도 자신의 입장을 지키면 버텨낼 수 있습니다.","방어에만 에너지를 쓰다 지치거나 전략 수정이 필요해집니다."],
-  ["8","Eight",["빠른 전개","집중","숙련"],["조급함","정체","산만함"],"상황이 빠르게 움직이며 집중한 만큼 실질적 진전이 나타납니다.","속도 조절에 실패하거나 반복되는 일에 피로가 쌓일 수 있습니다."],
-  ["9","Nine",["인내","마지막 고비","성숙"],["경계심 과다","번아웃","고집"],"거의 목표에 가까워졌으니 마지막까지 침착하게 버티는 힘이 중요합니다.","지나친 경계심이나 누적된 피로로 스스로를 몰아붙이고 있습니다."],
-  ["10","Ten",["완결","책임","결실"],["과부하","부담","분산 필요"],"큰 책임을 안고 결실에 도달하지만 무리하지 않도록 조율이 필요합니다.","혼자 너무 많은 짐을 떠안고 있어 덜어낼 필요가 있습니다."],
-  ["시종","Page",["호기심","새 소식","배움"],["미숙함","변덕","소식 지연"],"새로운 소식이나 배움의 태도가 뜻밖의 실마리를 열어줍니다.","준비나 경험이 부족해 가볍게 움직이지 않도록 주의해야 합니다."],
-  ["기사","Knight",["추진","행동","돌파"],["성급함","충돌","방향 흔들림"],"목표를 향해 과감하게 움직일 때 상황이 빠르게 열립니다.","속도가 앞서 세부를 놓치거나 감정적으로 치우칠 수 있습니다."],
-  ["여왕","Queen",["성숙함","포용","직관적 통찰"],["감정 기복","과민함","의존"],"차분하고 성숙한 태도로 주변의 신뢰와 안정을 이끌어냅니다.","마음이 예민해지거나 균형을 잃고 스스로를 소진할 수 있습니다."],
-  ["왕","King",["숙련","리더십","완성된 통제"],["독단","경직","권위주의"],"경험과 기준을 바탕으로 상황을 안정적으로 주도할 수 있습니다.","지나친 통제나 완고함이 오히려 유연한 해결을 막을 수 있습니다."]
+  ["에이스","Ace",["새로운 씨앗","강한 계기","시작"],["지연된 출발","망설임","기회 놓침"]],
+  ["2","Two",["계획","선택","균형"],["우유부단","계획 차질","불안"]],
+  ["3","Three",["확장","협력","전망"],["지연","기대 미달","혼선"]],
+  ["4","Four",["안정","휴식","기반"],["정체","지루함","불안정"]],
+  ["5","Five",["경쟁","갈등","시험"],["갈등 완화","타협","회피"]],
+  ["6","Six",["성취","인정","진전"],["자신감 부족","지연된 평가","과거 집착"]],
+  ["7","Seven",["방어","신념","끈기"],["지침","포기 충동","혼란"]],
+  ["8","Eight",["빠른 전개","집중","숙련"],["조급함","정체","산만함"]],
+  ["9","Nine",["인내","마지막 고비","성숙"],["경계심 과다","번아웃","고집"]],
+  ["10","Ten",["완결","책임","결실"],["과부하","부담","분산 필요"]],
+  ["시종","Page",["호기심","새 소식","배움"],["미숙함","변덕","소식 지연"]],
+  ["기사","Knight",["추진","행동","돌파"],["성급함","충돌","방향 흔들림"]],
+  ["여왕","Queen",["성숙함","포용","직관적 통찰"],["감정 기복","과민함","의존"]],
+  ["왕","King",["숙련","리더십","완성된 통제"],["독단","경직","권위주의"]]
 ];
 
 const DECK_DATA = [];
 MAJOR.forEach((m, idx) => {
-  DECK_DATA.push({
-    id: idx, arcana: "major", suit: "major",
-    ko: `${idx}. ${m[0]}`, en: m[1],
-    upKw: m[2], revKw: m[3], upDesc: m[4], revDesc: m[5]
-  });
+  DECK_DATA.push({ id: idx, arcana: "major", suit: "major", ko: `${idx}. ${m[0]}`, en: m[1], upKw: m[2], revKw: m[3] });
 });
 let idCounter = 22;
 SUITS.forEach(s => {
   RANKS.forEach(r => {
-    DECK_DATA.push({
-      id: idCounter++, arcana: "minor", suit: s.key,
-      ko: `${s.ko} ${r[0]}`, en: `${r[1]} of ${s.en}`,
-      upKw: r[2], revKw: r[3],
-      upDesc: `${s.theme} 영역에서 ${r[4]}`,
-      revDesc: `${s.theme} 영역에서 ${r[5]}`
-    });
+    DECK_DATA.push({ id: idCounter++, arcana: "minor", suit: s.key, ko: `${s.ko} ${r[0]}`, en: `${r[1]} of ${s.en}`, upKw: r[2], revKw: r[3] });
   });
 });
 
 /* =========================================================
-   카테고리 & 스프레드 설정
+   카테고리 & 스프레드
    ========================================================= */
 const CATEGORIES = {
   "연애·애정운": ["상대방의 속마음", "썸의 발전 가능성", "연애운의 흐름", "재회 가능성", "갈등 원인"],
@@ -547,9 +537,6 @@ const SPREADS = {
   five: { name: "파이브카드 (5장)", count: 5, slots: ["1. 내 마음", "2. 상대 마음", "3. 현재 관계", "4. 방해 요소", "5. 앞으로의 흐름"] }
 };
 
-/* =========================================================
-   상태 관리
-   ========================================================= */
 let state = {
   userName: "",
   category: "연애·애정운",
@@ -560,6 +547,7 @@ let state = {
   picked: [],
   isOpened: false,
   pendingDeckIdx: null,
+  lastAiText: "",
   historyAll: [],
   page: 1
 };
@@ -574,8 +562,13 @@ function showToast(msg) {
   t._timer = setTimeout(() => t.style.display = "none", 2200);
 }
 
+function formatAiText(str) {
+  const safe = (str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return safe.replace(/\*\*(.+?)\*\*/g, "<strong style='color:var(--gold);'>$1</strong>");
+}
+
 /* =========================================================
-   진입 게이트
+   진입 게이트 & 카테고리
    ========================================================= */
 $("startBtn").addEventListener("click", () => {
   const name = $("userNameInput").value.trim();
@@ -590,9 +583,6 @@ $("changeNameBtn").addEventListener("click", () => {
   $("entryGate").classList.remove("hidden");
 });
 
-/* =========================================================
-   카테고리 UI
-   ========================================================= */
 function renderCategories() {
   const cWrap = $("categoryChips");
   cWrap.innerHTML = "";
@@ -670,6 +660,7 @@ function resetSelection() {
   state.picked = [];
   state.isOpened = false;
   state.pendingDeckIdx = null;
+  state.lastAiText = "";
   hidePopover();
   $("resultSection").classList.add("hidden");
   $("openAllBtn").classList.add("hidden");
@@ -679,7 +670,7 @@ function resetSelection() {
 $("resetBtn").onclick = shuffleDeck;
 
 /* =========================================================
-   SVG 심볼 & 슬롯 렌더링
+   카드 슬롯 & 덱
    ========================================================= */
 function getCardSvg(suit) {
   const map = {
@@ -731,9 +722,6 @@ function renderSlots() {
   $("openAllBtn").classList.toggle("hidden", !full || state.isOpened);
 }
 
-/* =========================================================
-   78장 덱 배치 & 위/아래 팝오버
-   ========================================================= */
 function renderDeck() {
   const usedSet = new Set(state.picked.map(p => p.deckIdx));
   for (let r = 0; r < 3; r++) {
@@ -792,7 +780,7 @@ $("pickUpBtn").onclick = () => commitPick(false);
 $("pickDownBtn").onclick = () => commitPick(true);
 
 /* =========================================================
-   전체 오픈 & 상황 맞춤형 줄글 해석
+   전체 오픈 & Gemini AI 맞춤 리딩 호출
    ========================================================= */
 $("openAllBtn").onclick = async () => {
   state.isOpened = true;
@@ -804,13 +792,9 @@ $("openAllBtn").onclick = async () => {
     }, idx * 240);
   });
 
-  const readingData = buildReading();
-  renderReading(readingData);
   $("resultSection").classList.remove("hidden");
-  await saveHistory(readingData);
-};
+  $("aiReadingContainer").innerHTML = `<div class="ai-loading">✦ Gemini AI가 ${state.userName}님의 상황과 카드를 깊이 있게 해석하고 있습니다... ✦</div>`;
 
-function buildReading() {
   const slots = getCurrentSlots();
   const q = $("questionInput").value.trim() || `${state.category} - ${state.subCategory}`;
   const status = $("statusInput").value.trim();
@@ -819,54 +803,74 @@ function buildReading() {
   const optB = $("optionBInput").value.trim();
 
   const ctxParts = [];
-  if (status) ctxParts.push(`현재 상태(${status})`);
-  if (trait) ctxParts.push(`성향/참고(${trait})`);
+  if (status) ctxParts.push(`현재 상태: ${status}`);
+  if (trait) ctxParts.push(`성향/참고: ${trait}`);
   if (state.category === "양자택일 (의사결정)" && (optA || optB)) {
-    ctxParts.push(`선택지(A: ${optA || "미입력"} / B: ${optB || "미입력"})`);
+    ctxParts.push(`선택지 A: ${optA || "미입력"} / 선택지 B: ${optB || "미입력"}`);
   }
-  const ctxText = ctxParts.length ? ctxParts.join(", ") : "입력된 추가 상황 없음";
+  const ctxText = ctxParts.length ? ctxParts.join(" | ") : "추가 상황 없음";
 
-  const cards = state.picked.map((p, i) => {
-    const rev = p.finalReversed;
-    const base = rev ? p.card.revDesc : p.card.upDesc;
-    const kws = (rev ? p.card.revKw : p.card.upKw).join(", ");
-    const slotLabel = slots[i];
-    const tailored = `[${state.category} · ${state.subCategory}] 관점에서 '${slotLabel}' 자리에 나온 ${p.card.ko}(${rev ? "역방향" : "정방향"}) 카드는 '${kws}'의 에너지를 보여줍니다. ${base}${status ? ` 특히 현재 '${status}'인 상황을 고려하면, 무리하게 흐름을 거스르기보다 이 카드의 메시지를 현실적인 기준으로 삼는 것이 유리합니다.` : ""}`;
-    return {
-      slot: slotLabel, ko: p.card.ko, en: p.card.en,
-      direction: rev ? "역방향" : "정방향",
-      choiceDir: p.choiceDir, keywords: kws, text: tailored
-    };
-  });
+  const cardsInfo = state.picked.map((p, i) => ({
+    slot: slots[i],
+    ko: p.card.ko,
+    en: p.card.en,
+    direction: p.finalReversed ? "역방향" : "정방향",
+    choiceDir: p.choiceDir,
+    keywords: (p.finalReversed ? p.card.revKw : p.card.upKw).join(", ")
+  }));
 
-  const revCount = cards.filter(c => c.direction === "역방향").length;
-  const majorCount = state.picked.filter(p => p.card.arcana === "major").length;
-  const summary = `${state.userName}님의 '${q}' 질문에 대한 종합 흐름입니다. 총 ${cards.length}장 중 메이저 아르카나가 ${majorCount}장, 역방향이 ${revCount}장 나왔습니다. ${majorCount > 0 ? "메이저 카드가 포함되어 있어 단순한 일시적 기분보다 중요한 전환점이나 핵심 과제가 작동하고 있습니다. " : "마이너 카드 위주로 구성되어 일상의 구체적인 선택과 태도 조율로 충분히 흐름을 바꿀 수 있습니다. "}${revCount >= Math.ceil(cards.length / 2) ? "역방향 비중이 높아 서두르기보다 내부의 변수와 놓친 전제를 먼저 점검하는 전략이 안전합니다." : "전반적으로 정방향 흐름이 우세하므로 카드가 가리키는 핵심 키워드를 믿고 차분히 실행에 옮겨보세요."}`;
+  const prompt = `당신은 통찰력 있고 현실적인 전문 타로 리더입니다. 아래 정보를 바탕으로 한국어로 깊이 있고 구체적인 타로 리딩을 작성하세요.
+- 질문자: ${state.userName}
+- 주제: ${state.category} > ${state.subCategory}
+- 상황 정보: ${ctxText}
+- 구체적 고민: ${q}
+- 스프레드: ${SPREADS[state.spread].name}
+- 뽑힌 카드:
+${cardsInfo.map((c, i) => `${i + 1}. ${c.slot}: ${c.ko}(${c.en}) - ${c.direction} [키워드: ${c.keywords}]`).join("\n")}
 
-  return {
+[작성 규칙]
+1. 각 슬롯별 카드가 질문자의 구체적 고민과 상황에 어떤 의미인지 명확하게 해석하세요.
+2. 마지막에 전체 카드를 종합한 핵심 결론과 현실적인 행동 조언을 제시하세요.
+3. 뻔한 위로보다 카드의 정/역방향 의미를 솔직하고 직관적으로 전달하세요.`;
+
+  let aiText = "";
+  try {
+    const res = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt })
+    });
+    const data = await res.json();
+    if (data.text) {
+      aiText = data.text;
+    } else {
+      throw new Error(data.error || "응답 비어 있음");
+    }
+  } catch (e) {
+    console.error("AI Worker Error:", e);
+    aiText = `[AI 서버 연결 지연으로 기본 요약으로 대체되었습니다]\n\n` +
+      cardsInfo.map(c => `• ${c.slot} — ${c.ko} (${c.direction}): ${c.keywords}`).join("\n");
+  }
+
+  state.lastAiText = aiText;
+  $("aiReadingContainer").innerHTML = `<div class="ai-reading-box">${formatAiText(aiText)}</div>`;
+
+  const record = {
     userName: state.userName,
     category: state.category,
     subCategory: state.subCategory,
     spreadName: SPREADS[state.spread].name,
     question: q,
     situation: ctxText,
-    cards,
-    summary,
+    cards: cardsInfo,
+    aiReading: aiText,
     createdAtText: new Date().toLocaleString("ko-KR")
   };
-}
-
-function renderReading(data) {
-  $("readingList").innerHTML = data.cards.map(c => `
-    <div class="reading-card">
-      <h4>${c.slot} — ${c.ko} (${c.direction})</h4>
-      <p>${c.text}</p>
-    </div>`).join("");
-  $("readingSummary").innerHTML = `<strong>✦ 종합 리딩</strong><br>${data.summary}`;
-}
+  await saveHistory(record);
+};
 
 /* =========================================================
-   채팅 리딩용 결과 복사
+   결과 복사
    ========================================================= */
 $("copyReadingBtn").onclick = async () => {
   const slots = getCurrentSlots();
@@ -876,18 +880,18 @@ $("copyReadingBtn").onclick = async () => {
     `[스프레드] ${SPREADS[state.spread].name}`,
     `[뽑힌 카드]`,
     ...state.picked.map((p, i) => `${i + 1}. ${slots[i]}: ${p.card.ko} / ${p.card.en} - ${p.finalReversed ? "역방향" : "정방향"} [선택: ${p.choiceDir}]`),
-    `위 카드로 상황에 맞춰 깊이 있게 타로 리딩해 줘.`
+    `\n[AI 타로 리딩]\n${state.lastAiText}`
   ].join("\n");
   try {
     await navigator.clipboard.writeText(lines);
     showToast("복사되었습니다");
   } catch {
-    showToast("복사에 실패했습니다. 브라우저 권한을 확인하세요.");
+    showToast("복사에 실패했습니다.");
   }
 };
 
 /* =========================================================
-   공용 타로 이력 (Firestore + 로컬 폴백)
+   공용 타로 이력 (Firestore)
    ========================================================= */
 const LOCAL_KEY = "tarot_public_history_v1";
 
@@ -917,7 +921,7 @@ async function loadHistory() {
       state.historyAll = [];
     }
   } else {
-    $("dbStatusBadge").textContent = "로컬 테스트 모드 (Firebase 미설정)";
+    $("dbStatusBadge").textContent = "로컬 모드";
     state.historyAll = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
   }
   state.page = 1;
@@ -958,6 +962,9 @@ $("nextPageBtn").onclick = () => { state.page++; renderHistoryPage(); };
 
 function openDetailModal(item) {
   $("modalTitle").textContent = `${item.userName}님의 타로 기록`;
+  const bodyReading = item.aiReading
+    ? `<div class="ai-reading-box">${formatAiText(item.aiReading)}</div>`
+    : `<div class="ai-reading-box">${item.summary || "해석 내용 없음"}</div>`;
   $("modalBody").innerHTML = `
     <p style="font-size:0.85rem; color:var(--muted); margin-bottom:10px;">일시: ${item.createdAtText || "-"}</p>
     <p style="margin-bottom:6px;"><strong>주제:</strong> ${item.category} · ${item.subCategory} (${item.spreadName})</p>
@@ -969,15 +976,13 @@ function openDetailModal(item) {
         ${(item.cards || []).map(c => `<li>${c.slot}: <strong>${c.ko}</strong> (${c.direction})</li>`).join("")}
       </ul>
     </div>
-    ${(item.cards || []).map(c => `<div class="reading-card"><h4>${c.slot} — ${c.ko} (${c.direction})</h4><p>${c.text}</p></div>`).join("")}
-    <div class="summary-box"><strong>✦ 종합 리딩</strong><br>${item.summary || ""}</div>
+    ${bodyReading}
   `;
   $("detailModal").style.display = "flex";
 }
 $("closeModalBtn").onclick = () => $("detailModal").style.display = "none";
 $("detailModal").onclick = e => { if (e.target === $("detailModal")) $("detailModal").style.display = "none"; };
 
-/* 초기화 실행 */
 renderCategories();
 shuffleDeck();
 loadHistory();
