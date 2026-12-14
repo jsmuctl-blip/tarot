@@ -429,30 +429,25 @@
 <div class="toast" id="toast">복사되었습니다</div>
 
 <script type="module">
-/* =========================================================
-   [Firebase Firestore 연동 설정]
-   Firebase 콘솔에서 발급받은 값으로 아래 빈 문자열을 채우세요.
-   값을 비워두면 자동으로 브라우저 localStorage 모드로 동작합니다.
-   ========================================================= */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyCJPZd05omi5qrJbDXaguwtyLwzoYkY_d4",
+  authDomain: "tarot-da2c9.firebaseapp.com",
+  databaseURL: "https://tarot-da2c9-default-rtdb.firebaseio.com",
+  projectId: "tarot-da2c9",
+  storageBucket: "tarot-da2c9.firebasestorage.app",
+  messagingSenderId: "890236465018",
+  appId: "1:890236465018:web:f414bca7a9f4f95a5db0c3"
 };
 
 let db = null;
-const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
-if (isFirebaseConfigured) {
-  try {
-    const app = initializeApp(firebaseConfig);
-    db = getFirestore(app);
-  } catch (e) { console.error("Firebase init error:", e); }
+try {
+  const app = initializeApp(firebaseConfig);
+  db = getFirestore(app);
+} catch (e) {
+  console.error("Firebase init error:", e);
 }
 
 /* =========================================================
@@ -562,7 +557,7 @@ let state = {
   spread: "three",
   threePreset: 0,
   deck: [],
-  picked: [], // { deckIdx, card, finalReversed, choiceDir }
+  picked: [],
   isOpened: false,
   pendingDeckIdx: null,
   historyAll: [],
@@ -644,7 +639,6 @@ function updateSpreadTabs() {
   });
   $("threePresets").classList.toggle("hidden", state.spread !== "three");
   document.querySelectorAll("#threePresets .chip").forEach(ch => {
-  const allowRev = $("allowReversed").checked;
     ch.classList.toggle("active", Number(ch.dataset.preset) === state.threePreset);
   });
   resetSelection();
@@ -658,6 +652,7 @@ document.querySelectorAll("#threePresets .chip").forEach(ch => {
 });
 
 function shuffleDeck() {
+  const allowRev = $("allowReversed").checked;
   const arr = DECK_DATA.map(c => ({ card: c, initReversed: allowRev ? Math.random() < 0.5 : false }));
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
