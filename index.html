@@ -32,6 +32,27 @@
   header h1 { color: var(--gold); font-size: clamp(1.35rem, 3.5vw, 2rem); letter-spacing: 0.04em; }
   header p { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
 
+  /* 모바일 상단 고정 진행 바 */
+  #stickyBar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 850;
+    background: rgba(15, 20, 36, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--gold);
+    padding: 9px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    transform: translateY(-100%);
+    transition: transform 0.25s ease;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.5);
+  }
+  #stickyBar.show { transform: translateY(0); }
+  .sticky-text { font-size: 0.84rem; color: var(--text); font-weight: 600; }
+  .sticky-text span { color: var(--gold); }
+
   .panel {
     background: var(--bg-card);
     border: 1px solid var(--border);
@@ -147,10 +168,21 @@
   }
   .slot-wrap { display: flex; flex-direction: column; align-items: center; }
   .slot-label { font-size: 0.82rem; color: var(--gold); font-weight: 700; margin-bottom: 6px; text-align: center; }
-  .card-slot { width: 100%; max-width: 185px; aspect-ratio: 2/3.25; perspective: 1000px; }
+  .card-slot {
+    width: 100%; max-width: 185px; aspect-ratio: 2/3.25;
+    perspective: 1000px;
+    border-radius: 12px;
+  }
+  .card-slot.just-landed {
+    animation: landGlow 0.55s ease-out;
+  }
+  @keyframes landGlow {
+    0% { box-shadow: 0 0 0 0 rgba(212,175,55,0.9), 0 0 24px rgba(255,255,255,0.8); transform: scale(1.04); }
+    100% { box-shadow: 0 0 0 14px rgba(212,175,55,0); transform: scale(1); }
+  }
   .card-inner {
     position: relative; width: 100%; height: 100%;
-    transition: transform 0.7s cubic-bezier(.22,1,.36,1);
+    transition: transform 0.72s cubic-bezier(.22,1,.36,1);
     transform-style: preserve-3d;
   }
   .card-slot.flipped .card-inner { transform: rotateY(180deg); }
@@ -159,6 +191,7 @@
     border-radius: 12px; border: 1px solid var(--border);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 10px;
+    overflow: hidden;
   }
   .card-empty {
     border: 1.5px dashed rgba(212,175,55,0.35);
@@ -184,6 +217,24 @@
     justify-content: space-between;
     text-align: center;
   }
+  /* 오픈 시 금빛 광택 스윕 */
+  .card-front-face::after {
+    content: "";
+    position: absolute;
+    top: -20%; left: -130%;
+    width: 65%; height: 140%;
+    background: linear-gradient(115deg, transparent 0%, rgba(255,245,200,0.38) 50%, transparent 100%);
+    transform: skewX(-18deg);
+    pointer-events: none;
+  }
+  .card-slot.flipped .card-front-face::after {
+    animation: shimmerSweep 0.9s ease-out 0.32s forwards;
+  }
+  @keyframes shimmerSweep {
+    0% { left: -130%; }
+    100% { left: 160%; }
+  }
+
   .tarot-art {
     width: 62px; height: 62px;
     border: 1px solid var(--gold-dim);
@@ -201,12 +252,13 @@
   .kw-list { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
   .kw { font-size: 0.68rem; background: rgba(255,255,255,0.06); padding: 2px 5px; border-radius: 4px; color: var(--text); }
 
-  /* 78장 정확히 9줄 고정 그리드 */
+  /* 78장 9줄 고정 그리드 + 선택 강조 + 셔플 집결/전개 */
   .deck-grid {
     display: grid;
     grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 5px;
-    padding: 4px 0;
+    padding: 6px 2px;
+    position: relative;
   }
   .deck-card {
     aspect-ratio: 2 / 3;
@@ -216,18 +268,52 @@
     background: linear-gradient(135deg, #1B274D, #111833);
     border: 1px solid var(--gold);
     cursor: pointer;
-    transition: transform 0.15s, opacity 0.2s, box-shadow 0.15s;
+    transition: transform 0.2s cubic-bezier(.22,1,.36,1), opacity 0.2s, box-shadow 0.2s, border-color 0.2s;
     display: flex; align-items: center; justify-content: center;
     color: var(--gold); font-size: 0.78rem;
     user-select: none;
+    position: relative;
   }
-  .deck-card:hover:not(.used) { transform: translateY(-4px); box-shadow: 0 4px 10px rgba(212,175,55,0.35); }
-  .deck-card.used { opacity: 0.15; pointer-events: none; }
-  .shuffling .deck-card { animation: shake 0.42s ease-in-out; }
-  @keyframes shake {
-    0%,100% { transform: translateY(0); }
-    30% { transform: translateY(-5px) rotate(-3deg); }
-    70% { transform: translateY(3px) rotate(3deg); }
+  .deck-card:hover:not(.used):not(.selected) {
+    transform: translateY(-4px) scale(1.04);
+    box-shadow: 0 4px 10px rgba(212,175,55,0.35);
+    z-index: 5;
+  }
+  /* 선택 시 흰색 발광 테두리 + 확대 */
+  .deck-card.selected {
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 0 14px rgba(255, 255, 255, 0.9), 0 0 24px rgba(212, 175, 55, 0.65);
+    transform: translateY(-8px) scale(1.14);
+    z-index: 30;
+    color: #FFFFFF;
+  }
+  .deck-card.used { opacity: 0.14; pointer-events: none; }
+
+  /* 셔플 집결 & 전개 애니메이션 */
+  .deck-grid.gathering .deck-card {
+    transform: scale(0.35) rotate(12deg);
+    opacity: 0.25;
+  }
+  .deck-grid.spreading .deck-card {
+    animation: spreadPop 0.42s cubic-bezier(.22,1,.36,1) both;
+  }
+  @keyframes spreadPop {
+    0% { transform: scale(0.4) translateY(14px); opacity: 0; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+  }
+
+  /* 비행 카드 클론 */
+  .flying-card {
+    position: fixed;
+    z-index: 950;
+    border-radius: 10px;
+    background: repeating-linear-gradient(45deg, #162040, #162040 8px, #1D2950 8px, #1D2950 16px);
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 0 22px rgba(255,255,255,0.75), 0 12px 28px rgba(0,0,0,0.65);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--gold); font-size: 1.4rem;
+    pointer-events: none;
+    transition: left 0.46s cubic-bezier(.22,1,.36,1), top 0.46s cubic-bezier(.22,1,.36,1), width 0.46s cubic-bezier(.22,1,.36,1), height 0.46s cubic-bezier(.22,1,.36,1), transform 0.46s cubic-bezier(.22,1,.36,1), border-color 0.46s ease;
   }
 
   /* Direction Popover */
@@ -290,6 +376,12 @@
 </head>
 <body>
 
+<!-- 모바일 상단 고정 진행 바 -->
+<div id="stickyBar">
+  <div class="sticky-text" id="stickyText">[0 / 5] 다음 선택: <span>1. 내 마음</span></div>
+  <button class="btn" id="stickySoundBtn" style="padding:4px 10px; font-size:0.76rem;">🔊 소리 ON</button>
+</div>
+
 <div id="entryGate">
   <div class="gate-box">
     <h2>✦ 유니버셜 웨이트 AI 타로 ✦</h2>
@@ -308,7 +400,10 @@
   <section class="panel">
     <div class="panel-title">
       <span>1. 타로 주제 & 상황 입력</span>
-      <button class="btn" id="changeNameBtn" style="padding:4px 10px; font-size:0.78rem;">이름 변경</button>
+      <div class="row">
+        <button class="btn" id="soundToggleBtn" style="padding:4px 10px; font-size:0.78rem;">🔊 소리 ON</button>
+        <button class="btn" id="changeNameBtn" style="padding:4px 10px; font-size:0.78rem;">이름 변경</button>
+      </div>
     </div>
 
     <label>대분류 선택</label>
@@ -345,7 +440,7 @@
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="slotsSection">
     <div class="panel-title"><span>2. 자동 배정 스프레드 & 셔플</span></div>
     <div class="row" style="justify-content:space-between;">
       <div class="spread-badge" id="autoSpreadLabel">파이브카드 (5장)</div>
@@ -360,7 +455,7 @@
     <div class="slots-grid" id="slotsContainer"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="deckSection">
     <div class="panel-title">
       <span>3. 카드 선택 (<span id="pickProgress">0 / 5</span>)</span>
       <span style="font-size:0.78rem; color:var(--muted);">카드를 눌러 위/아래 방향을 선택하세요</span>
@@ -435,6 +530,63 @@ try {
   const app = initializeApp(firebaseConfig);
   db = getFirestore(app);
 } catch (e) { console.error("Firebase init error:", e); }
+
+/* Web Audio API 합성 효과음 + 진동 */
+let audioCtx = null;
+function playTone(type) {
+  if (!state.soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === "select") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(740, now + 0.07);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now); osc.stop(now + 0.08);
+    } else if (type === "fly") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(300, now);
+      osc.frequency.exponentialRampToValueAtTime(620, now + 0.16);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now); osc.stop(now + 0.18);
+    } else if (type === "land") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.start(now); osc.stop(now + 0.16);
+    } else if (type === "flip") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(587, now);
+      osc.frequency.exponentialRampToValueAtTime(988, now + 0.14);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now); osc.stop(now + 0.18);
+    } else if (type === "shuffle") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.linearRampToValueAtTime(360, now + 0.12);
+      osc.frequency.linearRampToValueAtTime(260, now + 0.24);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.start(now); osc.stop(now + 0.26);
+    }
+  } catch {}
+}
+
+function haptic(ms = 15) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch {}
+}
 
 const MAJOR = [
   ["바보","The Fool",["새로운 시작","자유","순수한 모험"],["무모함","준비 부족","현실 도피"],
@@ -537,52 +689,20 @@ SUITS.forEach(s => {
   });
 });
 
-/* 세부 항목별 최적 스프레드 자동 고정 매핑 */
 const SPREAD_TYPES = {
-  one: {
-    name: "원카드 (1장) · 핵심 조언",
-    slots: ["1. 핵심 조언"]
-  },
-  three_time: {
-    name: "쓰리카드 (3장) · 과거 / 현재 / 미래",
-    slots: ["1. 과거", "2. 현재", "3. 미래"]
-  },
-  three_solve: {
-    name: "쓰리카드 (3장) · 현재 상황 / 장애물 / 조언",
-    slots: ["1. 현재 상황", "2. 장애물", "3. 조언"]
-  },
-  three_choice: {
-    name: "쓰리카드 (3장) · A선택 / B선택 / 결과",
-    slots: ["1. A선택", "2. B선택", "3. 결과"]
-  },
-  five: {
-    name: "파이브카드 (5장) · 관계·심리 입체 분석",
-    slots: ["1. 내 마음", "2. 상대 마음", "3. 현재 관계", "4. 방해 요소", "5. 앞으로의 흐름"]
-  }
+  one: { name: "원카드 (1장) · 핵심 조언", slots: ["1. 핵심 조언"] },
+  three_time: { name: "쓰리카드 (3장) · 과거 / 현재 / 미래", slots: ["1. 과거", "2. 현재", "3. 미래"] },
+  three_solve: { name: "쓰리카드 (3장) · 현재 상황 / 장애물 / 조언", slots: ["1. 현재 상황", "2. 장애물", "3. 조언"] },
+  three_choice: { name: "쓰리카드 (3장) · A선택 / B선택 / 결과", slots: ["1. A선택", "2. B선택", "3. 결과"] },
+  five: { name: "파이브카드 (5장) · 관계·심리 입체 분석", slots: ["1. 내 마음", "2. 상대 마음", "3. 현재 관계", "4. 방해 요소", "5. 앞으로의 흐름"] }
 };
 
 const SUB_TO_SPREAD = {
-  "오늘의 운세": "one",
-  "시험 합격 여부": "one",
-  "예상치 못한 지출 여부": "one",
-  "연애운의 흐름": "three_time",
-  "취업 및 이직 운": "three_time",
-  "단기적인 자금 흐름": "three_time",
-  "월간 운세": "three_time",
-  "신년 운세": "three_time",
-  "갈등 원인": "three_solve",
-  "현재 직장에서의 평가와 흐름": "three_solve",
-  "승진": "three_solve",
-  "사업 아이템의 방향성": "three_solve",
-  "계약·투자 시 주의할 변수": "three_solve",
+  "오늘의 운세": "one", "시험 합격 여부": "one", "예상치 못한 지출 여부": "one",
+  "연애운의 흐름": "three_time", "취업 및 이직 운": "three_time", "단기적인 자금 흐름": "three_time", "월간 운세": "three_time", "신년 운세": "three_time",
+  "갈등 원인": "three_solve", "현재 직장에서의 평가와 흐름": "three_solve", "승진": "three_solve", "사업 아이템의 방향성": "three_solve", "계약·투자 시 주의할 변수": "three_solve",
   "A와 B 선택 결과 및 장단점 비교": "three_choice",
-  "상대방의 속마음": "five",
-  "썸의 발전 가능성": "five",
-  "재회 가능성": "five",
-  "직장 동료와의 관계": "five",
-  "친구와의 관계": "five",
-  "가족과의 관계": "five",
-  "상대가 나를 대하는 태도": "five"
+  "상대방의 속마음": "five", "썸의 발전 가능성": "five", "재회 가능성": "five", "직장 동료와의 관계": "five", "친구와의 관계": "five", "가족과의 관계": "five", "상대가 나를 대하는 태도": "five"
 };
 
 const CATEGORIES = {
@@ -602,6 +722,8 @@ let state = {
   deck: [],
   picked: [],
   isOpened: false,
+  isAnimating: false,
+  soundOn: true,
   pendingDeckIdx: null,
   lastAiText: "",
   historyAll: [],
@@ -622,6 +744,35 @@ function formatAiText(str) {
   const safe = (str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return safe.replace(/\*\*(.+?)\*\*/g, "<strong style='color:var(--gold);'>$1</strong>");
 }
+
+function toggleSound() {
+  state.soundOn = !state.soundOn;
+  const label = state.soundOn ? "🔊 소리 ON" : "🔇 소리 OFF";
+  $("soundToggleBtn").textContent = label;
+  $("stickySoundBtn").textContent = label;
+}
+$("soundToggleBtn").onclick = toggleSound;
+$("stickySoundBtn").onclick = toggleSound;
+
+/* 모바일 상단 고정 진행 바 업데이트 */
+function updateStickyBar() {
+  const slots = getCurrentSpread().slots;
+  const idx = state.picked.length;
+  if (state.isOpened) {
+    $("stickyText").innerHTML = `✦ 카드 오픈 완료 (<span>${slots.length}장</span>)`;
+  } else if (idx >= slots.length) {
+    $("stickyText").innerHTML = `[${idx}/${slots.length}] <span>선택 완료! 아래 오픈 버튼을 누르세요</span>`;
+  } else {
+    $("stickyText").innerHTML = `[${idx}/${slots.length}] 다음 선택: <span>${slots[idx]}</span>`;
+  }
+}
+
+window.addEventListener("scroll", () => {
+  const slotsRect = $("slotsSection").getBoundingClientRect();
+  const deckRect = $("deckSection").getBoundingClientRect();
+  const show = slotsRect.bottom < 20 && deckRect.bottom > 80 && !state.isOpened;
+  $("stickyBar").classList.toggle("show", show);
+}, { passive: true });
 
 $("startBtn").addEventListener("click", () => {
   const name = $("userNameInput").value.trim();
@@ -679,7 +830,9 @@ function renderCategories() {
   });
 }
 
-function shuffleDeck() {
+/* 셔플 집결 & 전개 애니메이션 */
+function shuffleDeck(silent = false) {
+  if (state.isAnimating) return;
   const allowRev = $("allowReversed").checked;
   const arr = DECK_DATA.map(c => ({ card: c, initReversed: allowRev ? Math.random() < 0.5 : false }));
   for (let i = arr.length - 1; i > 0; i--) {
@@ -687,12 +840,24 @@ function shuffleDeck() {
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   state.deck = arr;
-  $("deckGrid").classList.add("shuffling");
-  setTimeout(() => $("deckGrid").classList.remove("shuffling"), 450);
-  resetSelection();
-  showToast("78장의 카드를 무작위로 셔플했습니다.");
+
+  const grid = $("deckGrid");
+  if (!silent) {
+    playTone("shuffle");
+    haptic(20);
+    grid.classList.add("gathering");
+    setTimeout(() => {
+      resetSelection();
+      grid.classList.remove("gathering");
+      grid.classList.add("spreading");
+      setTimeout(() => grid.classList.remove("spreading"), 450);
+    }, 220);
+    showToast("78장의 카드를 무작위로 셔플했습니다.");
+  } else {
+    resetSelection();
+  }
 }
-$("shuffleBtn").onclick = shuffleDeck;
+$("shuffleBtn").onclick = () => shuffleDeck(false);
 
 function resetSelection() {
   state.picked = [];
@@ -704,8 +869,9 @@ function resetSelection() {
   $("openAllBtn").classList.add("hidden");
   renderSlots();
   renderDeck();
+  updateStickyBar();
 }
-$("resetBtn").onclick = shuffleDeck;
+$("resetBtn").onclick = () => shuffleDeck(false);
 
 function getCardSvg(suit) {
   const map = {
@@ -718,7 +884,7 @@ function getCardSvg(suit) {
   return map[suit] || map.major;
 }
 
-function renderSlots() {
+function renderSlots(justLandedIdx = -1) {
   const slots = getCurrentSpread().slots;
   const wrap = $("slotsContainer");
   wrap.innerHTML = "";
@@ -728,13 +894,14 @@ function renderSlots() {
     div.className = "slot-wrap";
     if (!item) {
       div.innerHTML = `<div class="slot-label">${label}</div>
-        <div class="card-slot"><div class="card-face card-empty">카드를<br>선택하세요</div></div>`;
+        <div class="card-slot" id="slotBox${i}"><div class="card-face card-empty">카드를<br>선택하세요</div></div>`;
     } else {
       const rev = item.finalReversed;
       const kws = rev ? item.card.revKw : item.card.upKw;
+      const landCls = i === justLandedIdx ? "just-landed" : "";
       div.innerHTML = `
         <div class="slot-label">${label}</div>
-        <div class="card-slot ${state.isOpened ? "flipped" : ""}" id="slotCard${i}">
+        <div class="card-slot ${state.isOpened ? "flipped" : ""} ${landCls}" id="slotCard${i}">
           <div class="card-inner">
             <div class="card-face card-back-face"></div>
             <div class="card-face card-front-face">
@@ -755,6 +922,7 @@ function renderSlots() {
   $("pickProgress").textContent = `${state.picked.length} / ${slots.length}`;
   const full = state.picked.length === slots.length;
   $("openAllBtn").classList.toggle("hidden", !full || state.isOpened);
+  updateStickyBar();
 }
 
 function renderDeck() {
@@ -763,51 +931,118 @@ function renderDeck() {
   grid.innerHTML = "";
   for (let i = 0; i < 78; i++) {
     const c = document.createElement("div");
-    c.className = "deck-card" + (usedSet.has(i) ? " used" : "");
+    let cls = "deck-card";
+    if (usedSet.has(i)) cls += " used";
+    if (state.pendingDeckIdx === i) cls += " selected";
+    c.className = cls;
+    c.dataset.idx = i;
     c.textContent = "✦";
     c.onclick = e => onDeckCardClick(i, e);
     grid.appendChild(c);
   }
 }
 
+function clearDeckSelection() {
+  document.querySelectorAll(".deck-card.selected").forEach(el => el.classList.remove("selected"));
+}
+
 function onDeckCardClick(deckIdx, e) {
+  if (state.isAnimating) return;
   const max = getCurrentSpread().slots.length;
   if (state.picked.length >= max || state.isOpened) {
     showToast("모든 슬롯이 채워졌습니다.");
     return;
   }
+  playTone("select");
+  haptic(12);
+  clearDeckSelection();
   state.pendingDeckIdx = deckIdx;
+  const cardEl = $("deckGrid").querySelector(`[data-idx="${deckIdx}"]`);
+  if (cardEl) cardEl.classList.add("selected");
+
   const pop = $("dirPopover");
   pop.style.display = "block";
   const x = Math.min(window.innerWidth - 220, Math.max(12, e.clientX - 100));
-  const y = Math.min(window.innerHeight - 130, Math.max(12, e.clientY - 110));
+  const y = Math.min(window.innerHeight - 130, Math.max(12, e.clientY - 115));
   pop.style.left = x + "px";
   pop.style.top = y + "px";
 }
 
-function hidePopover() { $("dirPopover").style.display = "none"; }
+function hidePopover() {
+  $("dirPopover").style.display = "none";
+  clearDeckSelection();
+  state.pendingDeckIdx = null;
+}
 document.addEventListener("click", e => {
   if (!e.target.closest("#dirPopover") && !e.target.closest(".deck-card")) hidePopover();
 });
 
+/* 슬롯 비행 안착 이펙트 포함 선택 확정 */
 function commitPick(flip180) {
-  if (state.pendingDeckIdx === null) return;
-  const dItem = state.deck[state.pendingDeckIdx];
+  if (state.pendingDeckIdx === null || state.isAnimating) return;
+  const deckIdx = state.pendingDeckIdx;
+  const targetSlotIdx = state.picked.length;
+  const sourceEl = $("deckGrid").querySelector(`[data-idx="${deckIdx}"]`);
+  const targetEl = $(`slotBox${targetSlotIdx}`);
+
+  const dItem = state.deck[deckIdx];
   const allowRev = $("allowReversed").checked;
   let finalRev = dItem.initReversed;
   if (flip180) finalRev = !finalRev;
   if (!allowRev) finalRev = false;
 
-  state.picked.push({
-    deckIdx: state.pendingDeckIdx,
-    card: dItem.card,
-    finalReversed: finalRev,
-    choiceDir: flip180 ? "아래" : "위"
-  });
+  $("dirPopover").style.display = "none";
   state.pendingDeckIdx = null;
-  hidePopover();
-  renderSlots();
-  renderDeck();
+
+  const finalize = () => {
+    state.picked.push({
+      deckIdx,
+      card: dItem.card,
+      finalReversed: finalRev,
+      choiceDir: flip180 ? "아래" : "위"
+    });
+    state.isAnimating = false;
+    playTone("land");
+    haptic(18);
+    renderSlots(targetSlotIdx);
+    renderDeck();
+  };
+
+  if (sourceEl && targetEl) {
+    state.isAnimating = true;
+    playTone("fly");
+    const sRect = sourceEl.getBoundingClientRect();
+    const tRect = targetEl.getBoundingClientRect();
+    sourceEl.classList.remove("selected");
+    sourceEl.classList.add("used");
+
+    const clone = document.createElement("div");
+    clone.className = "flying-card";
+    clone.textContent = "✦";
+    clone.style.left = sRect.left + "px";
+    clone.style.top = sRect.top + "px";
+    clone.style.width = sRect.width + "px";
+    clone.style.height = sRect.height + "px";
+    document.body.appendChild(clone);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        clone.style.left = tRect.left + "px";
+        clone.style.top = Math.max(10, tRect.top) + "px";
+        clone.style.width = tRect.width + "px";
+        clone.style.height = tRect.height + "px";
+        clone.style.borderColor = "#D4AF37";
+        clone.style.transform = flip180 ? "rotate(180deg)" : "rotate(0deg)";
+      });
+    });
+
+    setTimeout(() => {
+      clone.remove();
+      finalize();
+    }, 460);
+  } else {
+    finalize();
+  }
 }
 $("pickUpBtn").onclick = () => commitPick(false);
 $("pickDownBtn").onclick = () => commitPick(true);
@@ -815,11 +1050,18 @@ $("pickDownBtn").onclick = () => commitPick(true);
 $("openAllBtn").onclick = async () => {
   state.isOpened = true;
   $("openAllBtn").classList.add("hidden");
+  $("stickyBar").classList.remove("show");
+  $("slotsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+
   state.picked.forEach((_, idx) => {
     setTimeout(() => {
       const el = $(`slotCard${idx}`);
-      if (el) el.classList.add("flipped");
-    }, idx * 240);
+      if (el) {
+        el.classList.add("flipped");
+        playTone("flip");
+        haptic(10);
+      }
+    }, idx * 260);
   });
 
   $("resultSection").classList.remove("hidden");
@@ -1045,7 +1287,7 @@ $("closeModalBtn").onclick = () => $("detailModal").style.display = "none";
 $("detailModal").onclick = e => { if (e.target === $("detailModal")) $("detailModal").style.display = "none"; };
 
 renderCategories();
-shuffleDeck();
+shuffleDeck(true);
 applyAutoSpread();
 loadHistory();
 </script>
