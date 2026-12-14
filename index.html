@@ -86,7 +86,6 @@
     border: none;
   }
   .btn-gold:hover:not(:disabled) { filter: brightness(1.08); }
-  .btn-tab.active { background: var(--gold); color: #0F1424; font-weight: 700; border-color: var(--gold); }
   .btn-del {
     background: rgba(229, 62, 62, 0.14);
     color: #FC8181;
@@ -98,6 +97,16 @@
     flex-shrink: 0;
   }
   .btn-del:hover { background: rgba(229, 62, 62, 0.3); color: #fff; }
+
+  .spread-badge {
+    background: rgba(212, 175, 55, 0.14);
+    color: var(--gold);
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 0.86rem;
+    font-weight: 700;
+  }
 
   .chip-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .chip {
@@ -192,7 +201,7 @@
   .kw-list { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
   .kw { font-size: 0.68rem; background: rgba(255,255,255,0.06); padding: 2px 5px; border-radius: 4px; color: var(--text); }
 
-  /* 78장 정확히 9줄 고정 그리드 (가로 9칸 x 세로 9줄, 마지막 줄 6장) */
+  /* 78장 정확히 9줄 고정 그리드 */
   .deck-grid {
     display: grid;
     grid-template-columns: repeat(9, minmax(0, 1fr));
@@ -305,7 +314,7 @@
     <label>대분류 선택</label>
     <div class="chip-group" id="categoryChips"></div>
 
-    <label style="margin-top:12px;">세부 항목 선택</label>
+    <label style="margin-top:12px;">세부 항목 선택 (항목에 맞는 최적 스프레드가 자동 배정됩니다)</label>
     <div class="chip-group" id="subCategoryChips"></div>
 
     <div class="grid-2" style="margin-top:12px;">
@@ -337,13 +346,9 @@
   </section>
 
   <section class="panel">
-    <div class="panel-title"><span>2. 스프레드 & 셔플</span></div>
+    <div class="panel-title"><span>2. 자동 배정 스프레드 & 셔플</span></div>
     <div class="row" style="justify-content:space-between;">
-      <div class="row" id="spreadTabs">
-        <button class="btn btn-tab" data-spread="one">원카드 (1장)</button>
-        <button class="btn btn-tab active" data-spread="three">쓰리카드 (3장)</button>
-        <button class="btn btn-tab" data-spread="five">파이브카드 (5장)</button>
-      </div>
+      <div class="spread-badge" id="autoSpreadLabel">파이브카드 (5장)</div>
       <div class="row">
         <label style="margin:0; display:flex; align-items:center; gap:6px; cursor:pointer; color:var(--text);">
           <input type="checkbox" id="allowReversed" checked /> 역방향 포함
@@ -352,18 +357,12 @@
       </div>
     </div>
 
-    <div id="threePresets" class="chip-group" style="margin-top:10px;">
-      <button class="chip active" data-preset="0">과거 / 현재 / 미래</button>
-      <button class="chip" data-preset="1">현재 상황 / 장애물 / 조언</button>
-      <button class="chip" data-preset="2">A선택 / B선택 / 결과</button>
-    </div>
-
     <div class="slots-grid" id="slotsContainer"></div>
   </section>
 
   <section class="panel">
     <div class="panel-title">
-      <span>3. 카드 선택 (<span id="pickProgress">0 / 3</span>)</span>
+      <span>3. 카드 선택 (<span id="pickProgress">0 / 5</span>)</span>
       <span style="font-size:0.78rem; color:var(--muted);">카드를 눌러 위/아래 방향을 선택하세요</span>
     </div>
     <div class="deck-grid" id="deckGrid"></div>
@@ -538,6 +537,54 @@ SUITS.forEach(s => {
   });
 });
 
+/* 세부 항목별 최적 스프레드 자동 고정 매핑 */
+const SPREAD_TYPES = {
+  one: {
+    name: "원카드 (1장) · 핵심 조언",
+    slots: ["1. 핵심 조언"]
+  },
+  three_time: {
+    name: "쓰리카드 (3장) · 과거 / 현재 / 미래",
+    slots: ["1. 과거", "2. 현재", "3. 미래"]
+  },
+  three_solve: {
+    name: "쓰리카드 (3장) · 현재 상황 / 장애물 / 조언",
+    slots: ["1. 현재 상황", "2. 장애물", "3. 조언"]
+  },
+  three_choice: {
+    name: "쓰리카드 (3장) · A선택 / B선택 / 결과",
+    slots: ["1. A선택", "2. B선택", "3. 결과"]
+  },
+  five: {
+    name: "파이브카드 (5장) · 관계·심리 입체 분석",
+    slots: ["1. 내 마음", "2. 상대 마음", "3. 현재 관계", "4. 방해 요소", "5. 앞으로의 흐름"]
+  }
+};
+
+const SUB_TO_SPREAD = {
+  "오늘의 운세": "one",
+  "시험 합격 여부": "one",
+  "예상치 못한 지출 여부": "one",
+  "연애운의 흐름": "three_time",
+  "취업 및 이직 운": "three_time",
+  "단기적인 자금 흐름": "three_time",
+  "월간 운세": "three_time",
+  "신년 운세": "three_time",
+  "갈등 원인": "three_solve",
+  "현재 직장에서의 평가와 흐름": "three_solve",
+  "승진": "three_solve",
+  "사업 아이템의 방향성": "three_solve",
+  "계약·투자 시 주의할 변수": "three_solve",
+  "A와 B 선택 결과 및 장단점 비교": "three_choice",
+  "상대방의 속마음": "five",
+  "썸의 발전 가능성": "five",
+  "재회 가능성": "five",
+  "직장 동료와의 관계": "five",
+  "친구와의 관계": "five",
+  "가족과의 관계": "five",
+  "상대가 나를 대하는 태도": "five"
+};
+
 const CATEGORIES = {
   "연애·애정운": ["상대방의 속마음", "썸의 발전 가능성", "연애운의 흐름", "재회 가능성", "갈등 원인"],
   "직장·진로·학업운": ["취업 및 이직 운", "현재 직장에서의 평가와 흐름", "승진", "시험 합격 여부", "사업 아이템의 방향성"],
@@ -547,24 +594,11 @@ const CATEGORIES = {
   "기간별 흐름": ["오늘의 운세", "월간 운세", "신년 운세"]
 };
 
-const THREE_PRESETS = [
-  ["1. 과거", "2. 현재", "3. 미래"],
-  ["1. 현재 상황", "2. 장애물", "3. 조언"],
-  ["1. A선택", "2. B선택", "3. 결과"]
-];
-
-const SPREADS = {
-  one: { name: "원카드 (1장)", count: 1, slots: ["1. 핵심 조언"] },
-  three: { name: "쓰리카드 (3장)", count: 3, slots: THREE_PRESETS[0] },
-  five: { name: "파이브카드 (5장)", count: 5, slots: ["1. 내 마음", "2. 상대 마음", "3. 현재 관계", "4. 방해 요소", "5. 앞으로의 흐름"] }
-};
-
 let state = {
   userName: "",
   category: "연애·애정운",
   subCategory: "상대방의 속마음",
-  spread: "three",
-  threePreset: 0,
+  spreadKey: "five",
   deck: [],
   picked: [],
   isOpened: false,
@@ -602,6 +636,17 @@ $("changeNameBtn").addEventListener("click", () => {
   $("entryGate").classList.remove("hidden");
 });
 
+function getCurrentSpread() {
+  return SPREAD_TYPES[state.spreadKey] || SPREAD_TYPES.three_time;
+}
+
+function applyAutoSpread() {
+  const newKey = SUB_TO_SPREAD[state.subCategory] || "three_time";
+  state.spreadKey = newKey;
+  $("autoSpreadLabel").textContent = getCurrentSpread().name;
+  resetSelection();
+}
+
 function renderCategories() {
   const cWrap = $("categoryChips");
   cWrap.innerHTML = "";
@@ -613,12 +658,8 @@ function renderCategories() {
       state.category = cat;
       state.subCategory = CATEGORIES[cat][0];
       $("choiceInputs").classList.toggle("hidden", cat !== "양자택일 (의사결정)");
-      if (cat === "양자택일 (의사결정)") {
-        state.spread = "three";
-        state.threePreset = 2;
-        updateSpreadTabs();
-      }
       renderCategories();
+      applyAutoSpread();
     };
     cWrap.appendChild(b);
   });
@@ -629,33 +670,14 @@ function renderCategories() {
     const b = document.createElement("button");
     b.className = "chip" + (state.subCategory === sub ? " active" : "");
     b.textContent = sub;
-    b.onclick = () => { state.subCategory = sub; renderCategories(); };
+    b.onclick = () => {
+      state.subCategory = sub;
+      renderCategories();
+      applyAutoSpread();
+    };
     sWrap.appendChild(b);
   });
 }
-
-function getCurrentSlots() {
-  if (state.spread === "three") return THREE_PRESETS[state.threePreset];
-  return SPREADS[state.spread].slots;
-}
-
-function updateSpreadTabs() {
-  document.querySelectorAll("#spreadTabs .btn-tab").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.spread === state.spread);
-  });
-  $("threePresets").classList.toggle("hidden", state.spread !== "three");
-  document.querySelectorAll("#threePresets .chip").forEach(ch => {
-    ch.classList.toggle("active", Number(ch.dataset.preset) === state.threePreset);
-  });
-  resetSelection();
-}
-
-document.querySelectorAll("#spreadTabs .btn-tab").forEach(btn => {
-  btn.onclick = () => { state.spread = btn.dataset.spread; updateSpreadTabs(); };
-});
-document.querySelectorAll("#threePresets .chip").forEach(ch => {
-  ch.onclick = () => { state.threePreset = Number(ch.dataset.preset); updateSpreadTabs(); };
-});
 
 function shuffleDeck() {
   const allowRev = $("allowReversed").checked;
@@ -697,7 +719,7 @@ function getCardSvg(suit) {
 }
 
 function renderSlots() {
-  const slots = getCurrentSlots();
+  const slots = getCurrentSpread().slots;
   const wrap = $("slotsContainer");
   wrap.innerHTML = "";
   slots.forEach((label, i) => {
@@ -749,7 +771,7 @@ function renderDeck() {
 }
 
 function onDeckCardClick(deckIdx, e) {
-  const max = getCurrentSlots().length;
+  const max = getCurrentSpread().slots.length;
   if (state.picked.length >= max || state.isOpened) {
     showToast("모든 슬롯이 채워졌습니다.");
     return;
@@ -803,7 +825,8 @@ $("openAllBtn").onclick = async () => {
   $("resultSection").classList.remove("hidden");
   $("aiReadingContainer").innerHTML = `<div class="ai-loading">✦ 뽑힌 카드의 기본 해석과 ${state.userName}님의 상황을 결합해 AI 리딩을 작성 중입니다... ✦</div>`;
 
-  const slots = getCurrentSlots();
+  const currentSpread = getCurrentSpread();
+  const slots = currentSpread.slots;
   const q = $("questionInput").value.trim() || `${state.category} - ${state.subCategory}`;
   const status = $("statusInput").value.trim();
   const trait = $("traitInput").value.trim();
@@ -836,7 +859,7 @@ $("openAllBtn").onclick = async () => {
 - 주제: ${state.category} > ${state.subCategory}
 - 상황 정보: ${ctxText}
 - 구체적 고민: ${q}
-- 스프레드: ${SPREADS[state.spread].name}
+- 스프레드: ${currentSpread.name}
 
 [뽑힌 카드 및 기본 해석]
 ${cardsInfo.map((c, i) => `${i + 1}. ${c.slot} — ${c.ko}(${c.en}, ${c.direction})
@@ -874,7 +897,7 @@ ${cardsInfo.map((c, i) => `${i + 1}. ${c.slot} — ${c.ko}(${c.en}, ${c.directio
     userName: state.userName,
     category: state.category,
     subCategory: state.subCategory,
-    spreadName: SPREADS[state.spread].name,
+    spreadName: currentSpread.name,
     question: q,
     situation: ctxText,
     cards: cardsInfo,
@@ -885,11 +908,12 @@ ${cardsInfo.map((c, i) => `${i + 1}. ${c.slot} — ${c.ko}(${c.en}, ${c.directio
 };
 
 $("copyReadingBtn").onclick = async () => {
-  const slots = getCurrentSlots();
+  const currentSpread = getCurrentSpread();
+  const slots = currentSpread.slots;
   const q = $("questionInput").value.trim() || `${state.category} - ${state.subCategory}`;
   const lines = [
     `[질문] ${q}`,
-    `[스프레드] ${SPREADS[state.spread].name}`,
+    `[스프레드] ${currentSpread.name}`,
     `[뽑힌 카드]`,
     ...state.picked.map((p, i) => `${i + 1}. ${slots[i]}: ${p.card.ko} / ${p.card.en} - ${p.finalReversed ? "역방향" : "정방향"} [선택: ${p.choiceDir}]`),
     `\n[AI 타로 리딩]\n${state.lastAiText}`
@@ -1022,6 +1046,7 @@ $("detailModal").onclick = e => { if (e.target === $("detailModal")) $("detailMo
 
 renderCategories();
 shuffleDeck();
+applyAutoSpread();
 loadHistory();
 </script>
 </body>
